@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — a physics sandbox game</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1622; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2f5f9; }
+  #stage { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  /* Top bar */
+  #topbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(10,16,26,0.92); border-bottom: 1px solid rgba(255,255,255,0.12); z-index: 5; }
+  #logo { font-size: 22px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; }
+  #logo span { color: #ffb347; }
+  #challenges { display: flex; gap: 6px; margin-left: 8px; }
+  .ch-tab { border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #cdd7e4; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .ch-tab.active { background: #ffb347; border-color: #ffb347; color: #1a1206; }
+  #scorebox { margin-left: auto; text-align: right; line-height: 1.15; }
+  #score { font-size: 20px; font-weight: 800; }
+  #scorelabel { font-size: 11px; color: #aab6c6; letter-spacing: 1px; text-transform: uppercase; }
+  .tbtn { border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #e8eef5; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .tbtn:hover { background: rgba(255,255,255,0.14); }
+  .tbtn.on { background: #ffb347; border-color: #ffb347; color: #1a1206; }
+  .tbtn.danger { border-color: rgba(255,90,70,0.6); color: #ffb0a5; }
+  /* Middle row: challenge panel + canvas */
+  #middle { flex: 1; display: flex; min-height: 0; position: relative; }
+  #panel { width: 218px; flex: none; background: rgba(10,16,26,0.88); border-right: 1px solid rgba(255,255,255,0.12); padding: 14px; overflow-y: auto; z-index: 4; }
+  #panel h2 { margin: 0 0 6px; font-size: 17px; }
+  #panel p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: #cdd7e4; }
+  #panel .tip { background: rgba(255,179,71,0.12); border: 1px solid rgba(255,179,71,0.35); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; color: #ffe1a8; }
+  #panel .stat { margin-top: 12px; font-size: 13px; color: #aab6c6; }
+  #panel .stat b { color: #f2f5f9; }
+  #testball { margin-top: 12px; width: 100%; border: none; background: #ffb347; color: #1a1206; font-weight: 800; font-size: 14px; border-radius: 8px; padding: 10px; cursor: pointer; }
+  #testball:hover { background: #ffc46b; }
+  #canvaswrap { flex: 1; position: relative; min-width: 0; background: #16283d; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #msgbar { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; background: rgba(10,16,26,0.85); border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 7px 16px; font-size: 13.5px; font-weight: 600; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; z-index: 3; pointer-events: none; }
+  #winbanner { position: absolute; left: 50%; top: 34%; transform: translate(-50%,-50%) rotate(-2deg); background: rgba(255,179,71,0.96); color: #1a1206; border-radius: 14px; padding: 18px 30px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.5); z-index: 6; display: none; }
+  #winbanner h2 { margin: 0; font-size: 30px; }
+  #winbanner p { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+  #help { position: absolute; right: 10px; bottom: 10px; background: rgba(10,16,26,0.8); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 7px 10px; font-size: 11.5px; color: #aab6c6; z-index: 3; pointer-events: none; }
+  /* Bottom toolbar */
+  #toolbar { display: flex; align-items: stretch; gap: 8px; padding: 10px 14px; background: rgba(10,16,26,0.94); border-top: 1px solid rgba(255,255,255,0.12); z-index: 5; overflow-x: auto; }
+  .part { flex: none; width: 92px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); border-radius: 10px; padding: 6px 4px 5px; cursor: pointer; text-align: center; color: #e8eef5; }
+  .part:hover { background: rgba(255,255,255,0.12); }
+  .part.active { border-color: #ffb347; background: rgba(255,179,71,0.18); box-shadow: 0 0 0 1px #ffb347; }
+  .part canvas { display: block; margin: 0 auto; }
+  .part .lbl { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .part .key { display: block; font-size: 10px; color: #8b98a9; }
+  .toolsep { flex: none; width: 1px; background: rgba(255,255,255,0.16); margin: 4px 2px; }
+  .tool { flex: none; width: 76px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); border-radius: 10px; padding: 6px 4px 5px; cursor: pointer; text-align: center; color: #e8eef5; font-size: 12px; font-weight: 700; }
+  .tool:hover { background: rgba(255,255,255,0.12); }
+  .tool.active { border-color: #ffb347; background: rgba(255,179,71,0.18); box-shadow: 0 0 0 1px #ffb347; }
+  .tool .key { display: block; font-size: 10px; color: #8b98a9; font-weight: 400; margin-top: 2px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="topbar">
+    <div id="logo">TUMBLE<span>WORKS</span></div>
+    <nav id="challenges" aria-label="Challenges">
+      <button class="ch-tab active" data-ch="tower">Tower</button>
+      <button class="ch-tab" data-ch="bridge">Bridge</button>
+      <button class="ch-tab" data-ch="topple">Topple</button>
+    </nav>
+    <div id="scorebox"><div id="score">0</div><div id="scorelabel">points</div></div>
+    <button class="tbtn" id="btn-pause" title="Pause (Space)">⏸ Pause</button>
+    <button class="tbtn" id="btn-slow" title="Slow motion">Slow-mo</button>
+    <button class="tbtn" id="btn-gravity" title="Cycle gravity: Earth, Moon, zero-G">Gravity: Earth</button>
+    <button class="tbtn" id="btn-quake" title="Shake everything">Earthquake</button>
+    <button class="tbtn danger" id="btn-detonate" title="Detonate every bomb">Detonate all</button>
+    <button class="tbtn" id="btn-stress" title="Colour links by strain (S)">Stress</button>
+    <button class="tbtn" id="btn-sound" title="Mute (M)">🔊 Sound</button>
+    <button class="tbtn" id="btn-undo" title="Undo (U)">Undo</button>
+    <button class="tbtn" id="btn-clear" title="Remove your builds">Clear</button>
+  </header>
+  <div id="middle">
+    <aside id="panel">
+      <h2 id="ch-name">Tower to the Stars</h2>
+      <p id="ch-goal">Build a tower that touches the golden star.</p>
+      <div class="tip" id="ch-tip">Crates stack best. Brace with planks and pin the base. Watch the stress colours!</div>
+      <div class="stat" id="ch-stat">Parts placed: <b>0</b></div>
+      <button id="testball" style="display:none">▶ Roll the test ball</button>
+    </aside>
+    <div id="canvaswrap">
+      <canvas id="game" aria-label="Tumbleworks physics sandbox: build structures from the toolbar, then knock them down"></canvas>
+      <div id="msgbar">Build something tall — then knock it down.</div>
+      <div id="winbanner"><h2>🏆 Challenge complete!</h2><p id="wintext"></p></div>
+      <div id="help">Click a part, then click the sky to place it · Drag bodies to throw them · R rotate · G grab · X delete · Right-click deletes</div>
+    </div>
+  </div>
+  <footer id="toolbar" aria-label="Build toolbar"></footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
